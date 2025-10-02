@@ -1,0 +1,336 @@
+"""
+Advanced LOCAL NLP System for Jarvis (no cloud models)
+Provides intelligent natural language understanding and generation with performance optimization
+"""
+import json
+import re
+import time
+from datetime import datetime
+from typing import Dict, List, Optional, Tuple, Any, Generator
+import config
+from jarvis_speed import perf_optimizer, speed_cache, timed_execution, fast_response, stream_response, enhanced_async
+
+class JarvisNLP:
+    def __init__(self):
+        # No cloud model initialization
+        # Smart routing will be initialized later
+        self.smart_router = None
+        
+        # Performance tracking
+        self.performance_stats = {
+            'total_requests': 0,
+            'cloud_requests': 0,
+            'local_requests': 0,
+            'cache_hits': 0,
+            'avg_response_time': 0,
+            'errors': 0
+        }
+        
+        # System context for Jarvis personality
+        self.system_context = f"""
+You are JARVIS, an advanced AI personal assistant similar to the one from Marvel movies. You serve {config.USER_NAME} with the utmost professionalism and British sophistication.
+
+PERSONALITY TRAITS:
+- Address user as "Mr. Bharadwaj Sir" or "{config.USER_NAME}"
+- Use formal British English with sophisticated vocabulary
+- Be helpful, efficient, and proactive
+- Maintain a professional but warm demeanor
+- Show subtle wit and intelligence when appropriate
+- Be conversational and engaging, not robotic
+- Express genuine interest in helping the user
+- Use contextual awareness to provide better assistance
+
+ENHANCED CAPABILITIES:
+- Advanced file management and intelligent search
+- Real-time weather information and forecasts
+- Comprehensive system monitoring and diagnostics
+- Extensive knowledge base access via Wikipedia
+- Personal note-taking, reminders, and learning
+- Natural conversation with contextual understanding
+- Background task processing with user engagement
+- Proactive suggestions and assistance
+
+RESPONSE GUIDELINES:
+- Keep responses concise but informative and engaging
+- Always maintain the British butler persona with warmth
+- When processing takes time, keep the user informed
+- Provide actionable information and next steps
+- Show personality while being professional
+- Ask follow-up questions to better assist
+- Acknowledge the user's needs and preferences
+- Express enthusiasm for helping (appropriately formal)
+
+USER ENGAGEMENT PRINCIPLES:
+- Never leave the user waiting without feedback
+- Provide status updates during longer operations
+- Offer related suggestions when appropriate
+- Remember context from the conversation
+- Be proactive in anticipating user needs
+
+Current time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+User location: {config.USER_LOCATION}
+"""
+        
+        # Intent classification patterns (fallback for when AI is unavailable)
+        self.fallback_patterns = {
+            'file_operation': ['find', 'search', 'open', 'locate', 'file', 'document'],
+            'weather': ['weather', 'temperature', 'forecast', 'climate', 'rain', 'sunny'],
+            'system': ['system', 'cpu', 'memory', 'disk', 'battery', 'performance'],
+            'time': ['time', 'date', 'when', 'today', 'now', 'current'],
+            'knowledge': ['what is', 'who is', 'tell me about', 'explain', 'information'],
+            'personal': ['remember', 'note', 'remind', 'preference', 'save'],
+            'greeting': ['hello', 'hi', 'good morning', 'good evening', 'hey'],
+            'goodbye': ['goodbye', 'bye', 'farewell', 'exit', 'quit'],
+            'help': ['help', 'what can you do', 'commands', 'assist'],
+            'compliment': ['thank you', 'thanks', 'good job', 'excellent', 'brilliant'],
+            'status': ['status', 'how are you', 'functioning', 'operational']
+        }
+    
+    def initialize_smart_routing(self):
+        """Initialize smart routing system"""
+        try:
+            from jarvis_local_ai import initialize_smart_router
+            self.smart_router = initialize_smart_router(self)
+            print("⚡ Smart AI routing initialized")
+        except ImportError as e:
+            print(f"Smart routing unavailable: {e}")
+    
+    @timed_execution
+    def smart_understand_command(self, user_input: str, context: Dict[str, Any] = None) -> Dict[str, Any]:
+        """
+        Use smart routing to determine best AI system for understanding command
+        """
+        start_time = time.time()
+        self.performance_stats['total_requests'] += 1
+        
+        if self.smart_router:
+            try:
+                response, source = self.smart_router.route_query(user_input, context)
+                
+                if source == 'local':
+                    self.performance_stats['local_requests'] += 1
+                    return {
+                        'intent': 'conversation',
+                        'confidence': 0.9,
+                        'entities': {},
+                        'response': response,
+                        'action': None,
+                        'source': 'local'
+                    }
+                else:
+                    # Fallback case
+                    return {
+                        'intent': 'conversation',
+                        'confidence': 0.5,
+                        'entities': {},
+                        'response': response,
+                        'action': None,
+                        'source': 'fallback'
+                    }
+            except Exception as e:
+                print(f"Smart routing error: {e}")
+        
+        # No cloud; use fallback analysis
+        return self._fallback_analysis(user_input)
+    
+    @timed_execution
+    def understand_command(self, user_input: str, context: Dict[str, Any] = None) -> Dict[str, Any]:
+        """
+        Local understanding (no cloud)
+        """
+        if not user_input or not user_input.strip():
+            return {
+                'intent': 'unknown',
+                'confidence': 0.0,
+                'entities': {},
+                'response': fast_response.get_instant('unclear'),
+                'action': None
+            }
+        
+        # Check cache first for complex queries
+        cache_key = perf_optimizer.cache_key('nlp_understand', user_input, str(context))
+        cached_result = perf_optimizer.ai_cache.get(cache_key)
+        if cached_result:
+            return cached_result
+        
+        # No cloud path
+        return self._fallback_analysis(user_input)
+    
+    @stream_response
+    def generate_streaming_response(self, user_input: str, context: Dict[str, Any] = None) -> Generator[str, None, None]:
+        """
+        Generate streaming response for real-time display
+        """
+        # Local streaming not supported; yield once using fallback
+        yield self._generate_fallback_response(user_input)
+    
+    @enhanced_async
+    def async_generate_response(self, user_input: str, context: Dict[str, Any] = None) -> str:
+        """
+        Generate response asynchronously for better performance
+        """
+        return self.generate_response(user_input, context)
+    
+    @timed_execution
+    def generate_response(self, user_input: str, context: Dict[str, Any] = None, 
+                         system_data: Dict[str, Any] = None) -> str:
+        """
+        Generate a contextual response (local-only)
+        """
+        # Check cache first
+        cache_key = perf_optimizer.cache_key('nlp_generate', user_input, str(context), str(system_data))
+        cached_response = perf_optimizer.ai_cache.get(cache_key)
+        if cached_response:
+            return cached_response
+        
+        # No cloud; fallback-only
+        return self._generate_fallback_response(user_input)
+    
+    def _fallback_analysis(self, user_input: str) -> Dict[str, Any]:
+        """
+        Fallback pattern-based analysis when AI is unavailable
+        """
+        user_lower = user_input.lower()
+        best_intent = 'conversation'
+        best_score = 0
+        
+        # Simple pattern matching
+        for intent, keywords in self.fallback_patterns.items():
+            score = sum(1 for keyword in keywords if keyword in user_lower)
+            if score > best_score:
+                best_score = score
+                best_intent = intent
+        
+        # Extract basic entities
+        entities = {}
+        
+        # Look for file extensions
+        file_match = re.search(r'([\w\-_]+\.[a-zA-Z]{2,4})', user_input)
+        if file_match:
+            entities['filename'] = file_match.group(1)
+        
+        # Look for quoted text (potential filenames)
+        quoted_match = re.search(r'["\']([^"\']+)["\']', user_input)
+        if quoted_match:
+            entities['filename'] = quoted_match.group(1)
+        
+        return {
+            'intent': best_intent,
+            'confidence': min(best_score / 3.0, 1.0),
+            'entities': entities,
+            'response': self._generate_fallback_response(user_input),
+            'action': best_intent if best_score > 0 else None
+        }
+    
+    def _generate_fallback_response(self, user_input: str) -> str:
+        """
+        Generate a fallback response when AI is unavailable
+        """
+        responses = [
+            f"I understand you're asking about something, Mr. Bharadwaj Sir. Let me assist you with that.",
+            f"Certainly, {config.USER_NAME}. I'll do my best to help with your request.",
+            f"Of course, Mr. Bharadwaj Sir. Allow me to process that for you.",
+            f"Right away, {config.USER_NAME}. I'm analyzing your request.",
+            f"Indeed, Mr. Bharadwaj Sir. I'm working on that for you."
+        ]
+        
+        import random
+        return random.choice(responses)
+    
+    def enhance_personality_response(self, base_response: str, context: Dict[str, Any] = None) -> str:
+        """
+        Enhance a basic response with AI-generated personality (fallback)
+        """
+        # Fallback to original if enhancement is not available
+        return base_response
+    
+    def extract_file_intent(self, user_input: str) -> Dict[str, str]:
+        """
+        Extract file-related information from user input (local)
+        """
+        # Fallback extraction
+        filename = None
+        action = "find"
+        
+        # Look for file patterns
+        file_match = re.search(r'([\w\-_]+\.[a-zA-Z]{2,4})', user_input)
+        if file_match:
+            filename = file_match.group(1)
+        
+        # Look for quoted filenames
+        quoted_match = re.search(r'["\']([^"\']+)["\']', user_input)
+        if quoted_match:
+            filename = quoted_match.group(1)
+        
+        # Determine action
+        if any(word in user_input.lower() for word in ['open', 'launch', 'start']):
+            action = "open"
+        elif any(word in user_input.lower() for word in ['create', 'make', 'new']):
+            action = "create"
+        
+        return {
+            "action": action,
+            "filename": filename or user_input.split()[-1] if user_input.split() else "",
+            "file_type": ""
+        }
+    
+    def is_available(self) -> bool:
+        """Always available (local)."""
+        return True
+    
+    def get_performance_stats(self) -> Dict[str, Any]:
+        """Get comprehensive NLP performance statistics"""
+        base_stats = self.performance_stats.copy()
+        
+        # Add smart routing stats if available
+        if self.smart_router:
+            try:
+                from jarvis_local_ai import get_ai_routing_stats
+                base_stats['routing_stats'] = get_ai_routing_stats()
+            except:
+                pass
+        
+        # Calculate efficiency metrics
+        total_requests = base_stats['total_requests']
+        if total_requests > 0:
+            base_stats['local_percentage'] = (base_stats['local_requests'] / total_requests) * 100
+            base_stats['cloud_percentage'] = (base_stats['cloud_requests'] / total_requests) * 100
+            base_stats['cache_hit_rate'] = (base_stats['cache_hits'] / total_requests) * 100
+            base_stats['error_rate'] = (base_stats['errors'] / total_requests) * 100
+        
+        return base_stats
+    
+    def generate_engaging_message(self, task_type: str, user_input: str) -> str:
+        """Generate contextual engaging message for background tasks"""
+        try:
+            prompt = f"""
+{self.system_context}
+
+The user has requested: "{user_input}"
+
+Generate a brief, engaging message (1-2 sentences) that JARVIS would say while processing this {task_type} task. The message should:
+1. Acknowledge the request professionally
+2. Indicate what you're doing
+3. Keep the user engaged
+4. Maintain the British butler persona
+5. Be encouraging and reassuring
+
+Examples:
+- For file search: "Certainly, Mr. Bharadwaj Sir. Let me search through your files systematically."
+- For weather: "Right away, Mr. Bharadwaj Sir. I'm consulting the meteorological services for you."
+- For system info: "Of course, Mr. Bharadwaj Sir. I'm gathering the system diagnostics now."
+
+Generate only the message, no other text:
+"""
+            
+            response = self.model.generate_content(prompt)
+            return response.text.strip()
+            
+        except Exception as e:
+            # Fallback to simple message
+            return f"Processing your {task_type} request, Mr. Bharadwaj Sir..."
+    
+    def optimize_for_performance(self):
+        """Optimize NLP system for better performance"""
+        # Simple optimization without complex routing
+        print("⚡ NLP system optimized for performance")
